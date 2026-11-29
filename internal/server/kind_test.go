@@ -47,10 +47,12 @@ func TestKinds(t *testing.T) {
 		"":                 all,
 		"profile=all":      all,
 		"profile=pictures": "live fav recent rec movies recnow sources",
+		"profile=esp32":    "live fav recent rec movies recnow sources", // built in
 		"profile=speaker":  "listen listensrc",
 		// A folder that is not shown is not there either.
 		"profile=pictures&id=listen":    "",
 		"profile=pictures&id=listensrc": "",
+		"profile=esp32&id=listen":       "",
 		"profile=speaker&id=live":       "",
 		"profile=speaker&id=rec":        "",
 		"profile=speaker&id=sources":    "",
