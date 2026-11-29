@@ -27,6 +27,9 @@ type Channel struct {
 	HD       bool   `json:"hd"`
 	Source   string `json:"source_name"`
 	SourceID string `json:"source_id"`
+	// StationID is the guide's station, which a channel collection may name
+	// instead of the channel's id.
+	StationID string `json:"station_id"`
 	// Favorited and Hidden are the flags set in the Channels apps.
 	Favorited bool `json:"favorited"`
 	Hidden    bool `json:"hidden"`
@@ -155,6 +158,7 @@ type Client struct {
 	now      cached[[]nowEntry]
 	files    cached[[]Recording]
 	groups   cached[[]Group]
+	colls    cached[[]Collection]
 	activity cached[activityResult]
 }
 
@@ -375,6 +379,23 @@ func (c *Client) Groups(ctx context.Context) ([]Group, error) {
 		var g []Group
 		err := c.getJSON(ctx, "/dvr/groups", &g)
 		return g, err
+	})
+}
+
+// Collection is a channel collection made in the Channels apps: its channels
+// in the order given there, each named by its id or its station.
+type Collection struct {
+	Slug  string   `json:"slug"`
+	Name  string   `json:"name"`
+	Items []string `json:"items"`
+}
+
+// Collections lists the channel collections.
+func (c *Client) Collections(ctx context.Context) ([]Collection, error) {
+	return c.colls.get(ctx, time.Minute, c.MaxStale, func(ctx context.Context) ([]Collection, error) {
+		var cs []Collection
+		err := c.getJSON(ctx, "/dvr/collections/channels", &cs)
+		return cs, err
 	})
 }
 

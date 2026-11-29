@@ -30,6 +30,7 @@ var folderIcons = map[string]folderIcon{
 	idMovies:        {bg: color.RGBA{0x9b, 0x2c, 0x2c, 0xff}, sign: filmSign},
 	idRecNow:        {bg: color.RGBA{0x30, 0x34, 0x3c, 0xff}, sign: recordSign, fg: color.RGBA{0xe5, 0x39, 0x35, 0xff}},
 	idOthers:        {bg: color.RGBA{0x1d, 0x6f, 0x6a, 0xff}, sign: showsSign},
+	idCollections:   {bg: color.RGBA{0xb8, 0x5c, 0x1e, 0xff}, sign: listSign},
 	idSources:       {bg: color.RGBA{0x0b, 0x7d, 0x8c, 0xff}, sign: towerSign},
 	idListen:        {bg: color.RGBA{0xc2, 0x3b, 0x7a, 0xff}, sign: noteSign},
 	idListenSources: {bg: color.RGBA{0x8a, 0x2b, 0x5a, 0xff}, sign: noteSign},
@@ -159,4 +160,14 @@ func towerSign(x, y float64) bool {
 		}
 	}
 	return mast || arcs
+}
+
+// listSign is three rows, each a dot and a line: a list of channels.
+func listSign(x, y float64) bool {
+	for _, cy := range []float64{.3, .5, .7} {
+		if inCircle(x, y, .27, cy, .055) || inRect(x, y, .38, cy-.04, .77, cy+.04) {
+			return true
+		}
+	}
+	return false
 }

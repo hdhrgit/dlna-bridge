@@ -42,12 +42,12 @@ func TestKinds(t *testing.T) {
 		{Name: "speaker", Profile: prof(config.KindSound)},
 		{Name: "all", Profile: prof(config.KindBoth)},
 	}})
-	all := "live fav recent rec movies recnow sources listen listensrc"
+	all := "live fav coll recent rec movies recnow sources listen listensrc"
 	for query, want := range map[string]string{
 		"":                 all,
 		"profile=all":      all,
-		"profile=pictures": "live fav recent rec movies recnow sources",
-		"profile=esp32":    "live fav recent rec movies recnow sources", // built in
+		"profile=pictures": "live fav coll recent rec movies recnow sources",
+		"profile=esp32":    "live fav coll recent rec movies recnow sources", // built in
 		"profile=speaker":  "listen listensrc",
 		// A folder that is not shown is not there either.
 		"profile=pictures&id=listen":    "",

@@ -84,19 +84,20 @@ func atoiOr(s string, def int) (int, error) {
 	return strconv.Atoi(s)
 }
 
-// Object ids. Folders: live, fav, sources, src/<source>, rec (TV Shows),
+// Object ids. Folders: live, fav, coll, coll/<collection>, sources, src/<source>, rec (TV Shows),
 // recgroup/<group id>, movies, recnow. Items are the folder's id, a slash and the channel number or
 // file id, so one item in two folders has two ids; srcch/<source>/<number> is a
-// channel in a source's folder.
+// channel in a source's folder, collch/<collection>/<channel id> one in a collection's.
 const (
-	idRoot       = "0"
-	idLive       = "live"
-	idFavorites  = "fav"
-	idSources    = "sources"
-	idRecordings = "rec"
-	idRecNow     = "recnow"
-	idRecent     = "recent"
-	idMovies     = "movies"
+	idRoot        = "0"
+	idLive        = "live"
+	idFavorites   = "fav"
+	idCollections = "coll"
+	idSources     = "sources"
+	idRecordings  = "rec"
+	idRecNow      = "recnow"
+	idRecent      = "recent"
+	idMovies      = "movies"
 )
 
 // movieGroup is the group the DVR files every movie under. The movies get a
@@ -155,10 +156,10 @@ func (s *Server) allChildren(ctx context.Context, v view, id string) ([]object, 
 	switch {
 	case id == idRoot:
 		var out []object
-		for _, f := range []string{idLive, idFavorites, idRecent, idRecordings, idMovies, idRecNow, idOthers, idSources, idListen, idListenSources} {
+		for _, f := range []string{idLive, idFavorites, idCollections, idRecent, idRecordings, idMovies, idRecNow, idOthers, idSources, idListen, idListenSources} {
 			o, err := s.lookup(ctx, v, f)
 			if err == errNoSuchObject {
-				continue // no favorites, no movies, nothing recording, nobody else watching
+				continue // no favorites or collections, no movies, nothing recording, nobody else watching
 			}
 			if err != nil {
 				return nil, err
@@ -172,6 +173,12 @@ func (s *Server) allChildren(ctx context.Context, v view, id string) ([]object, 
 		return s.sourceFolders(ctx, v)
 	case strings.HasPrefix(id, "src/"):
 		return s.sourceItems(ctx, v, strings.TrimPrefix(id, "src/"))
+	case id == idCollections:
+		return s.collectionFolders(ctx, v)
+	case strings.HasPrefix(id, "coll/"):
+		return s.collectionItems(ctx, v, strings.TrimPrefix(id, "coll/"))
+	case strings.HasPrefix(id, "collch/"):
+		return nil, nil
 	case id == idListen:
 		return s.listenItems(ctx, v, "")
 	case id == idListenSources:
@@ -260,6 +267,28 @@ func (s *Server) lookupAny(ctx context.Context, v view, id string) (object, erro
 			err = errNoSuchObject
 		}
 		return o, err
+	case id == idCollections:
+		o, err := folder("Collections", func() ([]object, error) { return s.collectionFolders(ctx, v) })
+		if err == nil && o.Children == 0 {
+			err = errNoSuchObject
+		}
+		return o, err
+	case strings.HasPrefix(id, "coll/"):
+		folders, err := s.collectionFolders(ctx, v)
+		if err != nil {
+			return object{}, err
+		}
+		return find(folders, id)
+	case strings.HasPrefix(id, "collch/"):
+		slug, _, ok := strings.Cut(strings.TrimPrefix(id, "collch/"), "/")
+		if !ok {
+			return object{}, errNoSuchObject
+		}
+		items, err := s.collectionItems(ctx, v, slug)
+		if err != nil {
+			return object{}, err
+		}
+		return find(items, id)
 	case id == idSources:
 		if s.cfg.Playlist != nil {
 			return s.groupsFolder(folder("Channels by group", s.sourceFoldersFn(ctx, v)))
