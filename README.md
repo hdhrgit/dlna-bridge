@@ -174,6 +174,9 @@ names it by that TV's own address.
 * **Live TV**: every channel that is not hidden in the Channels apps, in number order, titled
   `<number> <name> - <show on now>` from the DVR's `/devices/ANY/guide/now`, with its logo. Live streams cannot seek.
 * **Favorites**: the channels starred in the Channels apps. Left out when there are none.
+* **Collections**: a folder for each channel collection made in the Channels apps, its channels in the
+  collection's order, each played from its own source. Channels that are hidden or whose source is gone are
+  left out, and so is a collection with none left. Left out when there are none.
 * **Channels by source**: a folder for each source (tuner, M3U list...), its channels played from that source.
 * **Recent recordings**: what started in the last 24 hours (the page sets how many), newest first, each titled
   with its show, since a TV has no other way to see what is new. Left out when there are none.
