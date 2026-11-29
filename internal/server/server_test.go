@@ -36,7 +36,10 @@ func fakeDVR(t *testing.T) *httptest.Server {
 			{"id":"hid","name":"Hidden","number":"9","hidden":true},
 			{"id":"reuters","name":"Reuters & Co","number":"5002","logo_url":"","hd":true,"source_name":"FAST","source_id":"F1"},
 			{"id":"dup","name":"Duplicate","number":"5002","source_name":"Tuner A","source_id":"A1"},
-			{"id":"sub","name":"Subchannel","number":"4.1","source_name":"Tuner A","source_id":"A1"}]`,
+			{"id":"sub","name":"Subchannel","number":"4.1","source_name":"Tuner A","source_id":"A1","station_id":"s99"}]`,
+		"/dvr/collections/channels": `[{"slug":"3","name":" 📺 News","items":["reuters","gone","cspan.house","reuters","hid"],"created_at":1648568603261},
+			{"slug":"5","name":"Nothing left","items":["gone"]},
+			{"slug":"7","name":"By station","items":["s99"],"categories":[""]}]`,
 		"/devices/ANY/guide/now": `[{"Airings":[{"Channel":"5002","Time":` + itoa(now-60) + `,"Duration":3600,"Title":"Evening News"}],"Channel":{"Number":"5002"}}]`,
 		"/dvr/files": `[{"ID":"17","GroupID":"g1","Airing":{"Title":"Nova","EpisodeTitle":"Black Holes","SeasonNumber":3,"EpisodeNumber":4,"Image":"http://x/nova.jpg"},"Duration":3605.5,"CreatedAt":1793500000,"PlaybackTime":120,"Completed":true},
 			{"ID":18,"GroupID":"g1","Airing":{"Title":"Nova"},"Duration":60,"CreatedAt":1793600000000,"Completed":true,"Processed":true,"FileSize":1000,"Commercials":[10,20,50,70],"PlaybackTime":30},
@@ -169,13 +172,13 @@ func browse(t *testing.T, base, id, flag string, start, count int) (browseResult
 func TestBrowseRoot(t *testing.T) {
 	s := newTestServer(t, false)
 	br, d := browse(t, s.URL, "0", "BrowseDirectChildren", 0, 0)
-	if br.TotalMatches != 9 || len(d.Containers) != 9 {
+	if br.TotalMatches != 10 || len(d.Containers) != 10 {
 		t.Fatalf("root: %+v", d)
 	}
 	for i, want := range []struct {
 		title string
 		kids  int
-	}{{"Live TV", 3}, {"Favorites", 1}, {"Recent recordings", 3}, {"TV Shows", 3}, {"Movies", 1}, {"Recording now", 1}, {"Channels by source", 2}, {"Audio", 3}, {"Audio by source", 2}} {
+	}{{"Live TV", 3}, {"Favorites", 1}, {"Collections", 2}, {"Recent recordings", 3}, {"TV Shows", 3}, {"Movies", 1}, {"Recording now", 1}, {"Channels by source", 2}, {"Audio", 3}, {"Audio by source", 2}} {
 		if got := d.Containers[i]; got.Title != want.title || got.ChildCount != want.kids {
 			t.Errorf("folder %d: %+v, want %s with %d", i, got, want.title, want.kids)
 		}
@@ -424,6 +427,35 @@ func TestPlaylist(t *testing.T) {
 	resp.Body.Close()
 	if !strings.Contains(string(b), "/stream/live/5002?profile=Tiny+TV\n") || !strings.HasPrefix(string(b), "#EXTM3U\n") {
 		t.Errorf("playlist:\n%s", b)
+	}
+}
+
+// Each channel collection is a folder of its channels in its order, each once
+// and played from its own source; one with no channel shown is left out.
+func TestBrowseCollections(t *testing.T) {
+	s := newTestServer(t, false)
+	_, d := browse(t, s.URL, "coll", "BrowseDirectChildren", 0, 0)
+	if len(d.Containers) != 2 || d.Containers[0].Title != "📺 News" || d.Containers[0].ChildCount != 2 ||
+		d.Containers[1].Title != "By station" || d.Containers[1].ChildCount != 1 {
+		t.Fatalf("collections: %+v", d.Containers)
+	}
+	_, d = browse(t, s.URL, "coll/3", "BrowseDirectChildren", 0, 0)
+	if len(d.Items) != 2 || d.Items[0].ID != "collch/3/reuters" || d.Items[1].ID != "collch/3/cspan.house" {
+		t.Fatalf("News: %+v", d.Items)
+	}
+	if !strings.HasSuffix(d.Items[0].Res.URL, "/devices/F1/channels/5002/stream.mpg") {
+		t.Errorf("collection stream URL %q", d.Items[0].Res.URL)
+	}
+	_, d = browse(t, s.URL, "coll/7", "BrowseDirectChildren", 0, 0)
+	if len(d.Items) != 1 || d.Items[0].ID != "collch/7/sub" {
+		t.Fatalf("by station: %+v", d.Items)
+	}
+	_, m := browse(t, s.URL, "collch/3/reuters", "BrowseMetadata", 0, 0)
+	if len(m.Items) != 1 {
+		t.Errorf("metadata: %+v", m)
+	}
+	if code, _ := soap(t, s.URL, "ContentDirectory", "Browse", `<ObjectID>coll/5</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><StartingIndex>0</StartingIndex><RequestedCount>0</RequestedCount>`); code == 200 {
+		t.Errorf("an empty collection answered")
 	}
 }
 

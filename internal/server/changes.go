@@ -68,7 +68,7 @@ func (s *Server) unsubscribe(sid string) {
 // The folders whose contents a change touches.
 var (
 	recordingFolders = []string{idRoot, idRecent, idRecordings, idMovies, idRecNow}
-	channelFolders   = []string{idLive, idFavorites, idSources} // titled with the show on now
+	channelFolders   = []string{idLive, idFavorites, idCollections, idSources} // titled with the show on now
 )
 
 // changed is changedFolders for the recordings.
