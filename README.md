@@ -68,6 +68,7 @@ LAN address on the DVR's port. Open `http://HOST:8200/` to check the bridge reac
 | `-advertise-port` | `DLNA_ADVERTISE_PORT` | the port of `-listen` | the port to announce, when the TVs reach the server through a proxy on another one |
 | `-trusted-proxies` | `DLNA_TRUSTED_PROXIES` | | addresses or ranges of the proxies in front of the server, whose `X-Forwarded-For` and `X-Forwarded-Host` are believed |
 | `-iface` | `DLNA_IFACE` | | the interface for discovery |
+| `-ssdp` | `DLNA_SSDP` | `true` | announce the server and answer the TVs' searches; `off` (or `-ssdp=false`) leaves TVs to reach it by its address, at `/description.xml` |
 | `-plan-ahead` | `DLNA_PLAN_AHEAD` | `true` | work out the cuts of each new recording once the DVR has marked its breaks (see [Commercials](#commercials)) |
 | `-plan-ahead-breaks` | `DLNA_PLAN_AHEAD_BREAKS` | `6` | plan ahead only recordings with at least this many breaks; `1` plans every one, `0` none |
 | `-ffmpeg` | `DLNA_FFMPEG` | `ffmpeg` | |

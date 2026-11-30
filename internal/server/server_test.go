@@ -25,6 +25,7 @@ import (
 	"dlna/internal/config"
 	"dlna/internal/cut"
 	"dlna/internal/dvr"
+	"dlna/internal/ssdp"
 )
 
 // fakeDVR answers the endpoints the server reads, with the shapes the real
@@ -711,6 +712,8 @@ func TestStatusAndLog(t *testing.T) {
 		Streams  []any    `json:"streams"`
 		Activity []string `json:"dvr_activity"`
 		Channels int      `json:"channels"`
+		// Absent with discovery off, so the page shows it as off.
+		Discovery *ssdp.Stats `json:"discovery"`
 	}
 	resp, err := http.Get(srv.URL + "/api/state")
 	if err != nil {
@@ -718,7 +721,7 @@ func TestStatusAndLog(t *testing.T) {
 	}
 	json.NewDecoder(resp.Body).Decode(&st)
 	resp.Body.Close()
-	if st.FFmpegOK || st.FFmpeg == "" || st.Channels != 3 || st.Activity == nil || st.Streams == nil || !strings.HasSuffix(st.Location, "/description.xml") {
+	if st.FFmpegOK || st.FFmpeg == "" || st.Channels != 3 || st.Activity == nil || st.Streams == nil || !strings.HasSuffix(st.Location, "/description.xml") || st.Discovery != nil {
 		t.Errorf("state: %+v", st)
 	}
 

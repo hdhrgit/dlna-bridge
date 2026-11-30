@@ -38,6 +38,7 @@ func main() {
 	advertise := flag.String("advertise", envOr("DLNA_ADVERTISE", ""), "address to announce to the TVs (default: the one facing each TV)")
 	advertisePort := flag.Int("advertise-port", envInt("DLNA_ADVERTISE_PORT", 0), "port to announce to the TVs, when they reach the server through a proxy on another one (default: the port of -listen)")
 	proxies := flag.String("trusted-proxies", envOr("DLNA_TRUSTED_PROXIES", ""), "addresses or ranges of the proxies in front of this server, whose X-Forwarded-For and X-Forwarded-Host are believed")
+	ssdpOn := flag.Bool("ssdp", os.Getenv("DLNA_SSDP") != "off" && os.Getenv("DLNA_SSDP") != "false", "announce the server and answer the TVs' searches; off: TVs reach it only at its address")
 	iface := flag.String("iface", envOr("DLNA_IFACE", ""), "network interface for discovery (default: the system's)")
 	streams := flag.String("streams", envOr("DLNA_STREAMS", "proxy"), "first-run default for clients: proxy (through this server, works for every TV) or direct (play from the DVR, an optimization)")
 	configFile := flag.String("config", envOr("DLNA_CONFIG", ""), "settings file the web page writes (default: config.json in -state)")
@@ -131,8 +132,11 @@ func main() {
 		DVRPublic: *dvrPublic, Settings: settings, FFmpeg: *ffmpeg,
 		TrustedProxies: trusted, SelfURL: "http://127.0.0.1:" + portStr, PlansDir: plansDir, PlanAheadBreaks: *planAheadBreaks, ClientName: *clientName, Debug: *debug, Bookmarks: bookmarks,
 		Logf: logs.Logf, Logs: logs, ConfigPath: *configFile,
-		Discovery: func() ssdp.Stats { return adv.Stats() },
-		Source:    *src, UserAgent: agent,
+		Source: *src, UserAgent: agent,
+	}
+
+	if *ssdpOn {
+		base.Discovery = func() ssdp.Stats { return adv.Stats() }
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -223,12 +227,16 @@ func main() {
 		defer cancel()
 		hs.Shutdown(sctx)
 	}()
-	adv = &ssdp.Advertiser{UUID: uuid, Port: port, Server: server.ServerHeader(version), Host: *advertise, Iface: ifi, Logf: logs.Logf}
-	go func() {
-		if err := adv.Run(ctx); err != nil {
-			fatal(err)
-		}
-	}()
+	if *ssdpOn {
+		adv = &ssdp.Advertiser{UUID: uuid, Port: port, Server: server.ServerHeader(version), Host: *advertise, Iface: ifi, Logf: logs.Logf}
+		go func() {
+			if err := adv.Run(ctx); err != nil {
+				fatal(err)
+			}
+		}()
+	} else {
+		logs.Logf("discovery: off, so TVs find the server only by its address, at /description.xml on port %d", port)
+	}
 
 	if *src != "" {
 		log.Printf("dlna %s: %q on %s for %s, settings in %q", version, *name, *listen, *src, *configFile)
