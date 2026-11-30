@@ -78,6 +78,10 @@ type Profile struct {
 	Seek      string    `json:"seek"`
 	Transcode Transcode `json:"transcode"`
 	Audio     Audio     `json:"audio"`
+	// Hide lists the top folders (live, fav, coll, recent, rec, movies,
+	// recnow, others, sources, listen, listensrc) this client is not shown,
+	// for a small screen that wants a short menu.
+	Hide []string `json:"hide,omitempty"`
 }
 
 // Transcode is what a client in transcode mode gets: the picture fitted inside
@@ -466,8 +470,10 @@ func clone(c Config) Config {
 	for i, cl := range c.Clients {
 		cl.IPs = append([]string(nil), cl.IPs...)
 		cl.UserAgents = append([]string(nil), cl.UserAgents...)
+		cl.Profile.Hide = append([]string(nil), cl.Profile.Hide...)
 		out.Clients[i] = cl
 	}
+	out.Default.Hide = append([]string(nil), c.Default.Hide...)
 	out.Collections.Pinned = append([]string(nil), c.Collections.Pinned...)
 	out.Collections.Hidden = append([]string(nil), c.Collections.Hidden...)
 	return out

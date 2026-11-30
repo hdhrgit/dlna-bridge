@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -160,6 +161,9 @@ func (s *Server) allChildren(ctx context.Context, v view, id string) ([]object, 
 			return nil, err
 		}
 		for _, f := range []string{idLive, idFavorites, idCollections, idRecent, idRecordings, idMovies, idRecNow, idOthers, idSources, idListen, idListenSources} {
+			if slices.Contains(v.prof.Hide, f) {
+				continue // left out of this client's menu on the settings page
+			}
 			o, err := s.lookup(ctx, v, f)
 			if err == errNoSuchObject {
 				continue // no favorites or collections, no movies, nothing recording, nobody else watching
