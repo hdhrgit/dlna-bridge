@@ -37,7 +37,7 @@ func TestBuiltin(t *testing.T) {
 	c := Config{Default: Profile{Mode: ModeProxy}}
 	c.Fill()
 	name, p := c.Match(nil, "channelstv/1.0", "ESP32")
-	if name != "esp32" || p.Mode != ModeTranscode || p.Ads != AdsCut || p.Seek != SeekTime {
+	if name != "esp32" || p.Kind != KindVideo || p.Mode != ModeTranscode || p.Ads != AdsCut || p.Seek != SeekTime {
 		t.Fatalf("by name: %q %+v", name, p)
 	}
 	tc := p.Transcode

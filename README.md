@@ -23,7 +23,7 @@ systemd service and a settings file, and not ffmpeg: that is only needed by clie
 suggested, not required.
 
 ```sh
-sudo apt install ./dlna-bridge_0.99.15_amd64.deb     # or: sudo dnf install ./dlna-bridge-0.99.15-1.x86_64.rpm
+sudo apt install ./dlna-bridge_0.99.16_amd64.deb     # or: sudo dnf install ./dlna-bridge-0.99.16-1.x86_64.rpm
 sudoedit /etc/dlna-bridge/dlna-bridge.env             # set DLNA_DVR to the Channels DVR
 sudo systemctl enable --now dlna-bridge
 ```
@@ -39,7 +39,7 @@ A multi-platform image (linux/amd64, linux/arm64 and linux/arm/v7) is published 
 docker run -d --name dlna-bridge --restart unless-stopped --init --network host \
   -v dlna-state:/var/lib/dlna \
   -e DLNA_DVR=http://localhost:8089 \
-  ghcr.io/hdhrgit/dlna-bridge:0.99.15
+  ghcr.io/hdhrgit/dlna-bridge:0.99.16
 ```
 
 or save `docker-compose.yml` from this repo, set `DLNA_DVR` in it, and run `docker compose up -d`. To build from
@@ -221,7 +221,7 @@ take a playlist.
 One client is **built in**: `esp32`, for the [channelstv](https://github.com/hdhrgit/channelstv) boards, used
 only by name (`?profile=esp32`). It converts to H.264 Constrained Baseline with one slice per frame and no
 deblocking filter (less work for the boards' decoder), 240x144 stretched, 24 fps, 250 kbit/s video, AAC mono
-64 kbit/s, with commercials cut and seeking by time; each board
+64 kbit/s, with commercials cut and seeking by time, and only the pictures (no Audio folders); each board
 asks for its own size with the overrides below. It needs no
 setting up. The settings page shows it read-only, with *Edit a copy*: a client of the same name in `config.json`
 takes its place, and removing that client brings the built-in one back.
