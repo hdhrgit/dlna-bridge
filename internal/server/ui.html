@@ -48,6 +48,12 @@
   <h1 id="title">DLNA bridge</h1>
   <div class="health" id="health"></div>
 
+  <div id="collsection" hidden>
+  <h2>Collections</h2>
+  <p>The channel collections made in the Channels apps. A pinned collection is a folder of its own at the very top, above Live TV, in the order shown here. One not shown is left out of the Collections folder. Save to keep the changes.</p>
+  <div class="card"><table id="colls"></table></div>
+  </div>
+
   <h2>Streams through the bridge</h2>
   <p>What is being sent by the bridge right now. A client set to <i>Direct</i> takes its stream from the DVR and does not appear here<span id="dvrsidenote" hidden>; see the DVR's own list below</span>.</p>
   <div class="card"><table id="streams"></table></div>
@@ -181,7 +187,32 @@ function render() {
         mine ? '' : el('button', { on: { click: () => editCopy(b) } }, 'Edit a copy')),
       mine ? '' : el('fieldset', { disabled: '', style: 'border:0;padding:0;margin:0' }, profileForm(JSON.parse(JSON.stringify(b.profile)), () => {})));
   }));
+  renderColls();
   renderSeen();
+}
+
+let colls = [];
+function renderColls() {
+  $('collsection').hidden = !colls.length;
+  if (!colls.length || !cfg) return;
+  const cc = cfg.collections || (cfg.collections = {});
+  const pinned = cc.pinned || (cc.pinned = []), hidden = cc.hidden || (cc.hidden = []);
+  const bySlug = Object.fromEntries(colls.map(c => [c.slug, c]));
+  const order = [...pinned.filter(s => bySlug[s]).map(s => bySlug[s]), ...colls.filter(c => !pinned.includes(c.slug))];
+  const toggle = (list, slug, on) => { const i = list.indexOf(slug); if (on && i < 0) list.push(slug); if (!on && i >= 0) list.splice(i, 1); renderColls(); };
+  const box = (on, f) => el('input', { type: 'checkbox', ...(on ? { checked: '' } : {}), on: { change: e => f(e.target.checked) } });
+  $('colls').replaceChildren(...table(['Collection', 'Channels', 'Pinned', 'Shown', ''], order.map(c => {
+    const at = pinned.indexOf(c.slug);
+    return el('tr', {}, el('td', {}, c.name), el('td', {}, String(c.channels)),
+      el('td', {}, box(at >= 0, on => toggle(pinned, c.slug, on))),
+      el('td', {}, box(!hidden.includes(c.slug), on => toggle(hidden, c.slug, !on))),
+      el('td', {}, at > 0 ? el('button', { title: 'Move up', on: { click: () => { pinned.splice(at, 1); pinned.splice(at - 1, 0, c.slug); renderColls(); } } }, '↑') : ''));
+  }), 'None.'));
+}
+async function loadColls() {
+  const r = await fetch('api/collections', { cache: 'no-store' });
+  colls = r.ok ? await r.json() : [];
+  renderColls();
 }
 
 function editCopy(b) {
@@ -346,7 +377,7 @@ $('save').onclick = async () => {
   if (!r.ok) { m.className = 'err'; m.textContent = j.error; return; }
   cfg = j.config; render(); m.className = 'ok'; m.textContent = saved ? 'Saved. Takes effect the next time a TV browses.' : 'Applied, but not kept after a restart.';
 };
-load(false); pollLog(); setInterval(() => load(true).catch(() => {}), 5000); setInterval(() => pollLog().catch(() => {}), 2000);
+load(false).then(() => loadColls()).catch(() => {}); pollLog(); setInterval(() => load(true).catch(() => {}), 5000); setInterval(() => pollLog().catch(() => {}), 2000);
 </script>
 </body>
 </html>

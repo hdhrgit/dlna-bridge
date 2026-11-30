@@ -460,6 +460,38 @@ func TestBrowseCollections(t *testing.T) {
 	}
 }
 
+// Pinned collections are folders at the very top, above Live TV, in the order
+// pinned; a hidden one is left out of the Collections folder but still opens.
+func TestPinnedAndHiddenCollections(t *testing.T) {
+	s := newServerWith(t, config.Config{Collections: config.Collections{Pinned: []string{"7", "gone", "3"}, Hidden: []string{"3"}}})
+	_, d := browse(t, s.URL, "0", "BrowseDirectChildren", 0, 0)
+	if len(d.Containers) < 4 || d.Containers[0].ID != "coll/7" || d.Containers[1].ID != "coll/3" || d.Containers[1].Title != "📺 News" || d.Containers[2].Title != "Live TV" {
+		t.Fatalf("root: %+v", d.Containers)
+	}
+	_, d = browse(t, s.URL, "coll", "BrowseDirectChildren", 0, 0)
+	if len(d.Containers) != 1 || d.Containers[0].ID != "coll/7" {
+		t.Fatalf("collections: %+v", d.Containers)
+	}
+	_, d = browse(t, s.URL, "coll/3", "BrowseDirectChildren", 0, 0)
+	if len(d.Items) != 2 {
+		t.Fatalf("hidden but pinned: %+v", d.Items)
+	}
+	resp, err := http.Get(s.URL + "/api/collections")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var list []struct {
+		Slug     string
+		Name     string
+		Channels int
+	}
+	json.NewDecoder(resp.Body).Decode(&list)
+	if len(list) != 2 || list[0].Slug != "3" || list[0].Name != "📺 News" || list[0].Channels != 2 || list[1].Slug != "7" {
+		t.Errorf("api/collections: %+v", list)
+	}
+}
+
 func TestBrowseSources(t *testing.T) {
 	s := newTestServer(t, false)
 	_, d := browse(t, s.URL, "sources", "BrowseDirectChildren", 0, 0)

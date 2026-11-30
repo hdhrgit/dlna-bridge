@@ -151,6 +151,17 @@ type Config struct {
 	RecentHours int `json:"recent_hours"`
 	// Limits bound what a stream request may ask for over its profile.
 	Limits Limits `json:"override_limits"`
+	// Collections says which channel collections are pinned and which hidden.
+	Collections Collections `json:"collections"`
+}
+
+// Collections are the choices about the DVR's channel collections, by slug.
+type Collections struct {
+	// Pinned collections are folders of their own at the top, above Live TV,
+	// in this order.
+	Pinned []string `json:"pinned,omitempty"`
+	// Hidden collections are left out of the Collections folder.
+	Hidden []string `json:"hidden,omitempty"`
 }
 
 // Limits are the most a stream request may ask for with w, h, fps, vb and ab.
@@ -457,6 +468,8 @@ func clone(c Config) Config {
 		cl.UserAgents = append([]string(nil), cl.UserAgents...)
 		out.Clients[i] = cl
 	}
+	out.Collections.Pinned = append([]string(nil), c.Collections.Pinned...)
+	out.Collections.Hidden = append([]string(nil), c.Collections.Hidden...)
 	return out
 }
 
@@ -518,4 +531,11 @@ func (s *Store) MaxTranscodes() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.cfg.MaxTranscodes
+}
+
+// Collections returns a copy of the pinned and hidden collections.
+func (s *Store) Collections() Collections {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return Collections{Pinned: append([]string(nil), s.cfg.Collections.Pinned...), Hidden: append([]string(nil), s.cfg.Collections.Hidden...)}
 }

@@ -155,7 +155,10 @@ func (s *Server) children(ctx context.Context, v view, id string) ([]object, err
 func (s *Server) allChildren(ctx context.Context, v view, id string) ([]object, error) {
 	switch {
 	case id == idRoot:
-		var out []object
+		out, err := s.pinnedCollections(ctx, v)
+		if err != nil {
+			return nil, err
+		}
 		for _, f := range []string{idLive, idFavorites, idCollections, idRecent, idRecordings, idMovies, idRecNow, idOthers, idSources, idListen, idListenSources} {
 			o, err := s.lookup(ctx, v, f)
 			if err == errNoSuchObject {
