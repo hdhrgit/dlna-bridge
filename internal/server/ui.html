@@ -142,12 +142,13 @@ function profileForm(p, rerender) {
   if (p.mode === 'transcode') {
     const t = p.transcode;
     box.append(el('div', { class: 'grid' },
-      field('Largest width', num(t, 'max_width', 16, 7680)), field('Largest height', num(t, 'max_height', 16, 4320)),
+      field('Default width', num(t, 'max_width', 16, 7680)), field('Default height', num(t, 'max_height', 16, 4320)),
       field('Frames per second', num(t, 'fps', 1, 120)), field('Video kbps', num(t, 'video_kbps', 16, 100000)),
       field('Audio kbps', num(t, 'audio_kbps', 8, 640)), field('Audio channels', num(t, 'audio_channels', 1, 6)),
       field('H.264 profile', sel(t, 'h264_profile', [['baseline', 'Baseline'], ['main', 'Main'], ['high', 'High']]))));
+    box.append(el('p', { class: 'muted' }, 'A stream can ask for another size, up to the limits under Other settings.'));
     box.append(el('label', { class: 'check' }, el('input', { type: 'checkbox', ...(t.exact_size ? { checked: '' } : {}), on: { change: e => t.exact_size = e.target.checked } }),
-      'Stretch to exactly the largest width x height (no fitting inside)'));
+      'Stretch to exactly the default width x height (no fitting inside)'));
     box.append(el('label', { class: 'check' }, el('input', { type: 'checkbox', ...(t.single_slice ? { checked: '' } : {}), on: { change: e => t.single_slice = e.target.checked } }),
       'One slice per frame (for decoders that take no more)'));
     box.append(el('label', { class: 'check' }, el('input', { type: 'checkbox', ...(t.no_deblock ? { checked: '' } : {}), on: { change: e => t.no_deblock = e.target.checked } }),
