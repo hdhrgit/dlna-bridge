@@ -155,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 	dvrOnly := func() bool { return s.cfg.DVR != nil }
 	hasChannels := func() bool { return s.channels() != nil }
 	mux.HandleFunc("GET /channels.m3u", needs(dvrOnly, s.playlist))
+	mux.HandleFunc("GET /api/collections", needs(dvrOnly, s.apiCollections))
 	mux.HandleFunc("GET /description.xml", s.description)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		b, typ, _ := iconFile("logo48.png") // browsers take a PNG here
