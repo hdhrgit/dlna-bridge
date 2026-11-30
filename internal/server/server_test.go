@@ -491,6 +491,33 @@ func TestPinnedAndHiddenCollections(t *testing.T) {
 	}
 }
 
+// A client's profile can leave top folders out of its menu; others still see
+// them, and pinned collections stay at the top.
+func TestHiddenTopFolders(t *testing.T) {
+	esp := config.Client{Name: "esp32", Profile: config.Profile{Mode: config.ModeTranscode, Hide: []string{"recent", "rec", "movies", "recnow", "sources", "listen", "listensrc", "coll"}}}
+	s := newServerWith(t, config.Config{Clients: []config.Client{esp}, Collections: config.Collections{Pinned: []string{"3"}}})
+	titles := func(url string) []string {
+		resp, err := http.Get(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var es []struct{ Title string }
+		json.NewDecoder(resp.Body).Decode(&es)
+		var out []string
+		for _, e := range es {
+			out = append(out, e.Title)
+		}
+		return out
+	}
+	if got := strings.Join(titles(s.URL+"/api/browse?id=0&profile=esp32"), "|"); got != "📺 News|Live TV|Favorites" {
+		t.Errorf("esp32 menu: %s", got)
+	}
+	if got := titles(s.URL + "/api/browse?id=0"); len(got) != 11 {
+		t.Errorf("default menu: %v", got)
+	}
+}
+
 func TestBrowseSources(t *testing.T) {
 	s := newTestServer(t, false)
 	_, d := browse(t, s.URL, "sources", "BrowseDirectChildren", 0, 0)

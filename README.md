@@ -178,6 +178,10 @@ names it by that TV's own address.
   left out, and so is a collection with none left. Left out when there are none.
   On the settings page, a collection can be **pinned**, which makes it a folder of its own at the very top,
   above Live TV (in the order pinned), or **not shown**, which leaves it out of Collections.
+
+Each client's profile on the settings page also has a **Top menu**: the folders above that it is shown. Untick
+those a small screen has no use for; for the channelstv boards, *Edit a copy* of the built-in `esp32` client and
+untick them there.
 * **Channels by source**: a folder for each source (tuner, M3U list...), its channels played from that source.
 * **Recent recordings**: what started in the last 24 hours (the page sets how many), newest first, each titled
   with its show, since a TV has no other way to see what is new. Left out when there are none.

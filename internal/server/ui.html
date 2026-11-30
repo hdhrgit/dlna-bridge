@@ -161,8 +161,15 @@ function profileForm(p, rerender) {
     box.append(el('div', { class: 'grid' }, field('Keep the middle in this shape, such as 4:3 (empty keeps the whole picture)',
       el('input', { value: t.crop || '', on: { input: e => t.crop = e.target.value.trim() } }))));
   }
+  const hide = p.hide || [];
+  box.append(el('label', {}, 'Top menu: the folders this client is shown (pinned collections are always at the top)'));
+  box.append(el('div', { class: 'row' }, topFolders.map(([id, title]) => el('label', { class: 'check', style: 'margin:4px 12px 0 0' },
+    el('input', { type: 'checkbox', ...(hide.includes(id) ? {} : { checked: '' }), on: { change: e => {
+      p.hide = (p.hide || []).filter(x => x !== id); if (!e.target.checked) p.hide.push(id); } } }), title))));
   return box;
 }
+const topFolders = [['live', 'Live TV'], ['fav', 'Favorites'], ['coll', 'Collections'], ['recent', 'Recent recordings'], ['rec', 'TV Shows'],
+  ['movies', 'Movies'], ['recnow', 'Recording now'], ['others', 'Watched by others'], ['sources', 'Channels by source'], ['listen', 'Audio'], ['listensrc', 'Audio by source']];
 
 function render() {
   $('max').value = cfg.max_transcodes; $('recent').value = cfg.recent_hours;
