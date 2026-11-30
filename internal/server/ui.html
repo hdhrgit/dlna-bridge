@@ -51,6 +51,7 @@
   <div id="collsection" hidden>
   <h2>Collections</h2>
   <p>The channel collections made in the Channels apps. A pinned collection is a folder of its own at the very top, above Live TV, in the order shown here. One not shown is left out of the Collections folder. Save to keep the changes.</p>
+  <div class="row" style="margin-bottom:6px"><button id="collhideall" title="Leave every collection out of the Collections folder; pinned ones stay at the top">Hide all</button><button id="collshowall">Show all</button></div>
   <div class="card"><table id="colls"></table></div>
   </div>
 
@@ -215,6 +216,8 @@ function renderColls() {
       el('td', {}, at > 0 ? el('button', { title: 'Move up', on: { click: () => { pinned.splice(at, 1); pinned.splice(at - 1, 0, c.slug); renderColls(); } } }, '↑') : ''));
   }), 'None.'));
 }
+$('collhideall').onclick = () => { (cfg.collections || (cfg.collections = {})).hidden = colls.map(c => c.slug); renderColls(); };
+$('collshowall').onclick = () => { (cfg.collections || (cfg.collections = {})).hidden = []; renderColls(); };
 async function loadColls() {
   const r = await fetch('api/collections', { cache: 'no-store' });
   colls = r.ok ? await r.json() : [];
