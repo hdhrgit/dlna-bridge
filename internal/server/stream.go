@@ -53,7 +53,7 @@ func (s *Server) streamLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	feed := s.liveFeed(number, dev)
-	s.transcode(w, r, prof.Transcode, name, ch.Number+" "+ch.Name, "", &feed, true, 0)
+	s.transcode(w, r, prof.Transcode, name, ch.Number+" "+ch.Name, "", &feed, true, 0, false)
 }
 
 func (s *Server) streamRecording(w http.ResponseWriter, r *http.Request) {
@@ -75,10 +75,11 @@ func (s *Server) streamRecording(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var length float64 // for the answer to a time seek
+	growing := false
 	if f, found, err := s.cfg.DVR.Recording(r.Context(), id); err == nil && found {
-		length = f.Duration
+		length, growing = f.Duration, !f.Completed
 	}
-	s.transcode(w, r, prof.Transcode, name, "recording "+id, s.cfg.DVR.Base.String()+dvr.RecordingPath(id), nil, false, length)
+	s.transcode(w, r, prof.Transcode, name, "recording "+id, s.cfg.DVR.Base.String()+dvr.RecordingPath(id), nil, false, length, growing)
 }
 
 // proxy passes a stream through from u, the DVR's or the source's, as mime.

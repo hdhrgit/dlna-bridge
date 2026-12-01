@@ -733,7 +733,8 @@ func (s *Server) resource(v view, direct, bridgePath string, q url.Values, throu
 	via := func() string { return s.bridgeURL(v, bridgePath, q) }
 	switch {
 	case v.prof.Mode == config.ModeTranscode:
-		if v.prof.Seek == config.SeekTime && protocol != liveProtocol {
+		// A recording still being made converts from the start only.
+		if v.prof.Seek == config.SeekTime && protocol != liveProtocol && protocol != growingProtocol {
 			return resource{via(), transcodeTimeProtocol}
 		}
 		return resource{via(), transcodeProtocol}

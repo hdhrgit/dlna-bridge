@@ -41,7 +41,7 @@ func TestBoardArgsUnchanged(t *testing.T) {
 	s := New(Config{Settings: settings})
 	for name, vf := range want {
 		_, prof := s.profileFor(httptest.NewRequest("GET", "/stream/live/5?profile="+name, nil))
-		got := ffmpegArgs(prof.Transcode, "IN", "UA", 0)
+		got := ffmpegArgs(prof.Transcode, "IN", "UA", 0, false)
 		exp := append(append(append([]string{}, head...), vf), tail...)
 		if !reflect.DeepEqual(got, exp) {
 			t.Errorf("%s:\n got %q\nwant %q", name, got, exp)
@@ -212,11 +212,15 @@ func TestFitHeaderSent(t *testing.T) {
 
 // Each client's conversion of a live channel's shared read has the client's
 // size and rates. The header goes with a
-// stream, not with a refusal.
+// stream (here one empty packet), not with a refusal.
 func TestLiveOverrides(t *testing.T) {
 	dir := t.TempDir()
 	ff := filepath.Join(dir, "ffmpeg")
-	if err := os.WriteFile(ff, []byte("#!/bin/sh\necho \"$@\" >> "+dir+"/args\n"), 0o755); err != nil {
+	packet := append([]byte{0x47}, make([]byte, 187)...)
+	if err := os.WriteFile(filepath.Join(dir, "ts"), packet, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ff, []byte("#!/bin/sh\necho \"$@\" >> "+dir+"/args\ncat "+dir+"/ts\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	d := fakeDVR(t)

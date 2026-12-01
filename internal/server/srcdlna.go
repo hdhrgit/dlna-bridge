@@ -453,10 +453,10 @@ func (s *Server) streamSource(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case live:
 			feed := feedReq{url: it.url}
-			s.transcode(w, r, prof.Transcode, name, it.title, "", &feed, true, 0)
+			s.transcode(w, r, prof.Transcode, name, it.title, "", &feed, true, 0, false)
 			return
 		case strings.HasPrefix(it.class, "object.item.videoItem"):
-			s.transcode(w, r, prof.Transcode, name, it.title, it.url, nil, false, it.duration)
+			s.transcode(w, r, prof.Transcode, name, it.title, it.url, nil, false, it.duration, false)
 			return
 		case strings.HasPrefix(it.class, "object.item.audioItem") && prof.Audio.Format != config.AudioCopy:
 			s.convertAudio(w, r, name, prof, it.title, it.url, nil)

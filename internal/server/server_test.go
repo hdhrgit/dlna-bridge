@@ -609,12 +609,12 @@ func TestGrowingRecording(t *testing.T) {
 // 4:3 of the picture stretched to exactly its size.
 func TestFFmpegArgs(t *testing.T) {
 	tc := config.DefaultTranscode()
-	args := strings.Join(ffmpegArgs(tc, "in", "", 0), " ")
+	args := strings.Join(ffmpegArgs(tc, "in", "", 0, false), " ")
 	if !strings.Contains(args, `-vf fps=min(source_fps\,24),scale=240:240:force_original_aspect_ratio=decrease,`) || strings.Contains(args, "x264-params") {
 		t.Errorf("default: %s", args)
 	}
 	tc.MaxHeight, tc.ExactSize, tc.Crop, tc.SingleSlice = 192, true, "4:3", true
-	args = strings.Join(ffmpegArgs(tc, "in", "", 0), " ")
+	args = strings.Join(ffmpegArgs(tc, "in", "", 0, false), " ")
 	for _, want := range []string{
 		`-vf fps=min(source_fps\,24),crop=min(iw\,ih*4/3):min(ih\,iw*3/4),scale=240:192,setsar=1,format=yuv420p `,
 		"-tune zerolatency -x264-params sliced-threads=0:slices=1 -g 48 ",
@@ -624,11 +624,11 @@ func TestFFmpegArgs(t *testing.T) {
 		}
 	}
 	tc.NoDeblock = true
-	if args := strings.Join(ffmpegArgs(tc, "in", "", 0), " "); !strings.Contains(args, "-x264-params sliced-threads=0:slices=1:no-deblock=1 -g 48 ") {
+	if args := strings.Join(ffmpegArgs(tc, "in", "", 0, false), " "); !strings.Contains(args, "-x264-params sliced-threads=0:slices=1:no-deblock=1 -g 48 ") {
 		t.Errorf("no deblock: %s", args)
 	}
 	tc.SingleSlice = false
-	if args := strings.Join(ffmpegArgs(tc, "in", "", 0), " "); !strings.Contains(args, "-x264-params no-deblock=1 -g 48 ") {
+	if args := strings.Join(ffmpegArgs(tc, "in", "", 0, false), " "); !strings.Contains(args, "-x264-params no-deblock=1 -g 48 ") {
 		t.Errorf("no deblock, slices: %s", args)
 	}
 }
@@ -637,14 +637,21 @@ func TestFFmpegArgs(t *testing.T) {
 // start it begins at the top.
 func TestFFmpegStart(t *testing.T) {
 	tc := config.DefaultTranscode()
-	if args := strings.Join(ffmpegArgs(tc, "in", "", 90), " "); !strings.Contains(args, " -ss 90 -i in ") {
+	if args := strings.Join(ffmpegArgs(tc, "in", "", 90, false), " "); !strings.Contains(args, " -ss 90 -i in ") {
 		t.Errorf("start 90: %s", args)
 	}
-	if args := strings.Join(ffmpegArgs(tc, "in", "", 12.5), " "); !strings.Contains(args, " -ss 12.5 -i in ") {
+	if args := strings.Join(ffmpegArgs(tc, "in", "", 12.5, false), " "); !strings.Contains(args, " -ss 12.5 -i in ") {
 		t.Errorf("start 12.5: %s", args)
 	}
-	if args := strings.Join(ffmpegArgs(tc, "in", "", 0), " "); strings.Contains(args, "-ss") {
+	if args := strings.Join(ffmpegArgs(tc, "in", "", 0, false), " "); strings.Contains(args, "-ss") {
 		t.Errorf("no start: %s", args)
+	}
+	// A recording still being made is read without a byte range.
+	if args := strings.Join(ffmpegArgs(tc, "in", "", 0, true), " "); !strings.Contains(args, " -seekable 0 -i in ") {
+		t.Errorf("growing: %s", args)
+	}
+	if args := strings.Join(ffmpegArgs(tc, "in", "", 0, false), " "); strings.Contains(args, "-seekable") {
+		t.Errorf("finished: %s", args)
 	}
 }
 
@@ -660,12 +667,54 @@ func TestTranscodeRetries(t *testing.T) {
 	settings, _ := config.Open("", config.Config{})
 	s := New(Config{FFmpeg: ff, Settings: settings})
 	w := httptest.NewRecorder()
-	s.transcode(w, httptest.NewRequest("GET", "/stream/live/1", nil), config.DefaultTranscode(), "Tiny", "1", "in", nil, false, 0)
+	s.transcode(w, httptest.NewRequest("GET", "/stream/live/1", nil), config.DefaultTranscode(), "Tiny", "1", "in", nil, false, 0, false)
 	if got := w.Body.String(); got != "picture\n" {
 		t.Errorf("got %q", got)
 	}
 	if len(s.jobs.list()) != 0 {
 		t.Error("the job was left running")
+	}
+}
+
+// An ffmpeg that gives nothing on both tries is a 502, not an empty 200.
+func TestTranscodeNothing(t *testing.T) {
+	ff := filepath.Join(t.TempDir(), "ffmpeg")
+	if err := os.WriteFile(ff, []byte("#!/bin/sh\nexit 69\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings, _ := config.Open("", config.Config{})
+	s := New(Config{FFmpeg: ff, Settings: settings, Logf: func(string, ...any) {}})
+	w := httptest.NewRecorder()
+	s.transcode(w, httptest.NewRequest("GET", "/stream/rec/1", nil), config.DefaultTranscode(), "Tiny", "recording 1", "in", nil, false, 0, true)
+	if w.Code != http.StatusBadGateway || w.Header().Get("X-Transcode") != "" {
+		t.Errorf("got %d %v", w.Code, w.Header())
+	}
+}
+
+// A recording still being made converts from the start only: a client that
+// seeks by time is refused a seek, as for a stream that does not seek.
+func TestTranscodeGrowingSeek(t *testing.T) {
+	ff := filepath.Join(t.TempDir(), "ffmpeg")
+	if err := os.WriteFile(ff, []byte("#!/bin/sh\necho picture\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings, _ := config.Open("", config.Config{})
+	s := New(Config{FFmpeg: ff, Settings: settings, Logf: func(string, ...any) {}})
+	for _, growing := range []bool{true, false} {
+		r := httptest.NewRequest("GET", "/stream/rec/1?profile=esp32", nil)
+		r.Header.Set("TimeSeekRange.dlna.org", "npt=600-")
+		w := httptest.NewRecorder()
+		s.transcode(w, r, config.DefaultTranscode(), "esp32", "recording 1", "in", nil, false, 3600, growing)
+		want := http.StatusOK
+		if growing {
+			want = http.StatusNotAcceptable
+		}
+		if w.Code != want {
+			t.Errorf("growing %v: %d, want %d", growing, w.Code, want)
+		}
+		if growing && strings.Contains(w.Header().Get("ContentFeatures.DLNA.ORG"), "OP=10") {
+			t.Errorf("growing offers a time seek: %v", w.Header())
+		}
 	}
 }
 
@@ -1074,7 +1123,7 @@ func TestUserAgentToTheDVR(t *testing.T) {
 			t.Errorf("%s asked as %q", path, got)
 		}
 	}
-	if args := strings.Join(ffmpegArgs(config.DefaultTranscode(), "http://dvr/x", "dlna-bridge/9.9", 0), " "); !strings.Contains(args, "-user_agent dlna-bridge/9.9 -i http://dvr/x") {
+	if args := strings.Join(ffmpegArgs(config.DefaultTranscode(), "http://dvr/x", "dlna-bridge/9.9", 0, false), " "); !strings.Contains(args, "-user_agent dlna-bridge/9.9 -i http://dvr/x") {
 		t.Errorf("ffmpeg: %s", args)
 	}
 }

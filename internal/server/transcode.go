@@ -81,8 +81,11 @@ func videoFilter(t config.Transcode) string {
 // ffmpegArgs converts input to an MPEG-TS on stdout as the settings say.
 // userAgent, if there is one, is what ffmpeg calls itself to the server it reads.
 // start, if over 0, is where in the input to begin, in seconds: an input seek,
-// which ffmpeg makes with a byte range on a recording.
-func ffmpegArgs(t config.Transcode, input string, userAgent string, start float64) []string {
+// which ffmpeg makes with a byte range on a recording. growing is for a
+// recording still being made, read from the start without a byte range: the
+// DVR answers a range on it with no length ("bytes 0-N/*"), and ffmpeg stops
+// after its first read of such an answer.
+func ffmpegArgs(t config.Transcode, input string, userAgent string, start float64, growing bool) []string {
 	kbps := func(n int) string { return strconv.Itoa(n) + "k" }
 	var params []string
 	if t.SingleSlice {
@@ -99,6 +102,9 @@ func ffmpegArgs(t config.Transcode, input string, userAgent string, start float6
 	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin"}
 	if userAgent != "" {
 		args = append(args, "-user_agent", userAgent)
+	}
+	if growing {
+		args = append(args, "-seekable", "0")
 	}
 	if start > 0 {
 		args = append(args, "-ss", strconv.FormatFloat(start, 'f', -1, 64))
@@ -127,12 +133,15 @@ func ffmpegArgs(t config.Transcode, input string, userAgent string, start float6
 // when the client goes. A live channel is kept near its live edge: a client
 // that reads slower than it plays skips ahead rather than falling behind.
 // With feed, the input is the channel's shared feed rather than input.
-func (s *Server) transcode(w http.ResponseWriter, r *http.Request, t config.Transcode, client, what, input string, feed *feedReq, live bool, length float64) {
+// growing is for a recording still being made, which plays from the start
+// only: it does not seek by time. When ffmpeg gives nothing, the answer is a
+// 502.
+func (s *Server) transcode(w http.ResponseWriter, r *http.Request, t config.Transcode, client, what, input string, feed *feedReq, live bool, length float64, growing bool) {
 	w.Header().Set("Content-Type", tsMIME)
 	w.Header().Set("Cache-Control", "no-cache, no-store")
 	w.Header().Set("TransferMode.DLNA.ORG", "Streaming")
 	byTime := false
-	if _, prof := s.profileFor(r); !live && prof.Seek == config.SeekTime {
+	if _, prof := s.profileFor(r); !live && !growing && prof.Seek == config.SeekTime {
 		byTime = true
 	}
 	features := transcodeFeatures
@@ -182,9 +191,9 @@ func (s *Server) transcode(w http.ResponseWriter, r *http.Request, t config.Tran
 		what += fmt.Sprintf(" from %s", time.Duration(start*float64(time.Second)).Round(time.Second))
 	}
 	s.cfg.Logf("transcode: %s to %s (%s, %s)", what, ip, client, describeTranscode(t))
-	args := ffmpegArgs(t, input, s.agent(), start)
+	args := ffmpegArgs(t, input, s.agent(), start, growing)
 	if feed != nil {
-		args = ffmpegArgs(t, "pipe:0", "", start)
+		args = ffmpegArgs(t, "pipe:0", "", start, false)
 	}
 	if live {
 		setSendBuffer(r, liveSendBuffer)
@@ -207,7 +216,14 @@ func (s *Server) transcode(w http.ResponseWriter, r *http.Request, t config.Tran
 		// The DVR's stream sometimes fails to start, and ffmpeg is
 		// stopped after startLimit. The client has had nothing yet, so it is
 		// still waiting: try once more.
-		if sent > 0 || try == 2 || r.Context().Err() != nil {
+		if sent > 0 || r.Context().Err() != nil {
+			return
+		}
+		if try == 2 {
+			// Nothing was sent, so the answer has not started: say so,
+			// rather than an empty 200.
+			w.Header().Del("X-Transcode")
+			http.Error(w, what+" gave nothing to convert", http.StatusBadGateway)
 			return
 		}
 		s.cfg.Logf("transcode: %s gave nothing, trying again", what)
